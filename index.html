@@ -1,3 +1,232 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Must Player</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { 
+      background-color: #09090b; 
+      color: #fafafa; 
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; 
+      -webkit-tap-highlight-color: transparent; 
+    }
+    input[type=range] { accent-color: #ffffff; }
+    .eq-slider { 
+      -webkit-appearance: slider-vertical; 
+      width: 5px; 
+      height: 110px; 
+      background: #27272a; 
+      border-radius: 9999px; 
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-card {
+      background: rgba(24, 24, 27, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="p-4 flex flex-col justify-between min-h-screen select-none">
+
+  <!-- Header Bar -->
+  <div class="flex items-center justify-between text-zinc-400">
+    <button class="w-8 h-8 flex items-center justify-center rounded-full glass-card">
+      <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+    </button>
+    <div class="text-center">
+      <p class="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">Now Playing</p>
+      <h2 class="text-xs font-semibold text-zinc-200">YouTube Mix</h2>
+    </div>
+    <button onclick="toggleEQModal()" class="w-8 h-8 flex items-center justify-center rounded-full glass-card active:scale-90 transition">
+      <svg class="w-4 h-4 fill-current text-white" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+    </button>
+  </div>
+
+  <!-- Search Input with Glow -->
+  <div class="my-3 flex gap-2">
+    <div class="relative w-full">
+      <input type="text" id="searchInput" placeholder="Gaan ba artist search..." 
+             class="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30 transition">
+    </div>
+    <button onclick="handleSearch()" id="searchBtn" class="bg-white text-black font-semibold px-5 rounded-2xl text-xs active:scale-95 transition shadow-lg shadow-white/10">Search</button>
+  </div>
+
+  <!-- Trending Carousel -->
+  <div class="my-1">
+    <p class="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">🔥 Trending Now</p>
+    <div id="trendingList" class="flex gap-3 overflow-x-auto no-scrollbar py-1">
+      <div class="text-xs text-zinc-600 italic">Trending loading...</div>
+    </div>
+  </div>
+
+  <!-- Big Album Art -->
+  <div class="flex flex-col items-center my-auto">
+    <div class="relative w-64 h-64 bg-zinc-900 rounded-3xl overflow-hidden shadow-2xl border border-white/5 transition-transform duration-500" id="artWrapper">
+      <img id="thumb" src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80" class="w-full h-full object-cover">
+    </div>
+    <div class="mt-4 text-center px-4">
+      <h1 id="title" class="text-base font-bold text-white truncate max-w-[260px] mx-auto">Select a Track</h1>
+      <p id="channel" class="text-xs text-zinc-400 mt-0.5">YouTube Audio</p>
+    </div>
+  </div>
+
+  <audio id="audio" preload="auto"></audio>
+
+  <!-- Player Progress & Controls -->
+  <div class="flex flex-col gap-2 mt-auto">
+    <!-- Scrub Bar -->
+    <input type="range" id="seek" min="0" max="100" value="0" class="w-full cursor-pointer h-1.5 bg-zinc-800 rounded-lg">
+    <div class="flex justify-between text-[10px] text-zinc-500 font-medium">
+      <span id="currentTime">0:00</span>
+      <span id="duration">0:00</span>
+    </div>
+
+    <!-- Playback Buttons -->
+    <div class="flex items-center justify-between px-6 py-2">
+      <!-- Shuffle -->
+      <button class="text-zinc-500 active:scale-90 transition">
+        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+      </button>
+
+      <!-- Previous -->
+      <button class="text-white active:scale-90 transition">
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+      </button>
+
+      <!-- Play / Pause Circle -->
+      <button id="playBtn" onclick="togglePlay()" class="w-16 h-16 bg-white text-black rounded-full flex items-center justify-center shadow-xl active:scale-95 transition">
+        <svg id="playIcon" class="w-7 h-7 fill-current translate-x-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+
+      <!-- Next -->
+      <button class="text-white active:scale-90 transition">
+        <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
+
+      <!-- Repeat -->
+      <button class="text-zinc-500 active:scale-90 transition">
+        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Equalizer Slide-up Modal Sheet -->
+  <div id="eqModal" class="fixed inset-x-0 bottom-0 z-50 glass-card bg-zinc-950/95 border-t border-zinc-800 rounded-t-3xl p-5 transform translate-y-full transition-transform duration-300">
+    <div class="w-12 h-1 bg-zinc-700 rounded-full mx-auto mb-4 cursor-pointer" onclick="toggleEQModal()"></div>
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-white">Equalizer (10 Bands)</h3>
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-zinc-400">On</span>
+        <input type="checkbox" id="eqToggle" class="w-4 h-4 cursor-pointer" onchange="toggleEQ(this.checked)">
+      </div>
+    </div>
+
+    <!-- 10 Sliders -->
+    <div class="flex justify-between items-center text-center px-1 py-2">
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="0"><span class="text-[8px] text-zinc-500 mt-2 font-mono">32</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="1"><span class="text-[8px] text-zinc-500 mt-2 font-mono">64</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="2"><span class="text-[8px] text-zinc-500 mt-2 font-mono">125</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="3"><span class="text-[8px] text-zinc-500 mt-2 font-mono">250</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="4"><span class="text-[8px] text-zinc-500 mt-2 font-mono">500</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="5"><span class="text-[8px] text-zinc-500 mt-2 font-mono">1K</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="6"><span class="text-[8px] text-zinc-500 mt-2 font-mono">2K</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="7"><span class="text-[8px] text-zinc-500 mt-2 font-mono">4K</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="8"><span class="text-[8px] text-zinc-500 mt-2 font-mono">8K</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="9"><span class="text-[8px] text-zinc-500 mt-2 font-mono">16K</span></div>
+    </div>
+    <button onclick="toggleEQModal()" class="w-full mt-4 py-2 bg-zinc-800 text-white rounded-xl text-xs font-semibold">Done</button>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const BACKEND_URL = "https://music-backend-7nrd.onrender.com";
+    const audio = document.getElementById('audio');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const seek = document.getElementById('seek');
+    const artWrapper = document.getElementById('artWrapper');
+    
+    let audioCtx, source, filters = [], eqEnabled = false;
+    const freqs = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+    function toggleEQModal() {
+      const modal = document.getElementById('eqModal');
+      modal.classList.toggle('translate-y-full');
+    }
+
+    function setupEqualizer() {
+      if (audioCtx) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        source = audioCtx.createMediaElementSource(audio);
+
+        filters = freqs.map(freq => {
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'peaking';
+          filter.frequency.value = freq;
+          filter.gain.value = 0;
+          return filter;
+        });
+
+        source.connect(filters[0]);
+        for (let i = 0; i < filters.length - 1; i++) {
+          filters[i].connect(filters[i + 1]);
+        }
+        filters[filters.length - 1].connect(audioCtx.destination);
+      } catch (e) {
+        console.warn("Equalizer initialization skipped:", e);
+      }
+    }
+
+    document.querySelectorAll('.eq-slider').forEach(slider => {
+      slider.addEventListener('input', (e) => {
+        if (!eqEnabled || filters.length === 0) return;
+        const idx = e.target.getAttribute('data-idx');
+        filters[idx].gain.value = e.target.value;
+      });
+    });
+
+    function toggleEQ(enabled) {
+      eqEnabled = enabled;
+      setupEqualizer();
+      if (!enabled && filters.length > 0) {
+        filters.forEach(f => f.gain.value = 0);
+      }
+    }
+
+    function updatePlayIcon(isPlaying) {
+      if (isPlaying) {
+        playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        artWrapper.classList.add('scale-105');
+      } else {
+        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        artWrapper.classList.remove('scale-105');
+      }
+    }
+
+    function togglePlay() {
+      if (!audio.src) return;
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      if (audio.paused) {
+        audio.play().then(() => updatePlayIcon(true)).catch(() => updatePlayIcon(false));
+      } else {
+        audio.pause();
+        updatePlayIcon(false);
+      }
+    }
+
     async function playSong(query) {
       const cleanQ = query.trim();
       document.getElementById('title').innerText = "Buffering stream...";
@@ -35,3 +264,55 @@
         updatePlayIcon(false);
       }
     }
+
+    function handleSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      if (q) playSong(q);
+    }
+
+    async function loadTrending() {
+      try {
+        const res = await fetch(`${BACKEND_URL}/trending`);
+        const songs = await res.json();
+        const list = document.getElementById('trendingList');
+        list.innerHTML = '';
+
+        songs.forEach(s => {
+          const item = document.createElement('div');
+          item.className = "flex-shrink-0 w-24 cursor-pointer active:scale-95 transition";
+          item.innerHTML = `
+            <img src="${s.thumbnail}" class="w-24 h-16 object-cover rounded-xl border border-white/10 mb-1.5 shadow-md">
+            <p class="text-[10px] font-medium truncate text-zinc-300">${s.title}</p>
+          `;
+          item.onclick = () => playSong(s.title);
+          list.appendChild(item);
+        });
+      } catch (e) {
+        document.getElementById('trendingList').innerHTML = '<span class="text-xs text-zinc-600">Trending unavailable</span>';
+      }
+    }
+
+    audio.ontimeupdate = () => {
+      if (audio.duration) {
+        seek.value = (audio.currentTime / audio.duration) * 100;
+        document.getElementById('currentTime').innerText = formatTime(audio.currentTime);
+        document.getElementById('duration').innerText = formatTime(audio.duration);
+      }
+    };
+
+    seek.oninput = () => {
+      if (audio.duration) {
+        audio.currentTime = (seek.value / 100) * audio.duration;
+      }
+    };
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    loadTrending();
+  </script>
+</body>
+</html>
