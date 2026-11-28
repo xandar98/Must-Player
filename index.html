@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>YouTube Music Player</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    input[type=range] { accent-color: #ffffff; }
+    .eq-slider { -webkit-appearance: slider-vertical; width: 8px; height: 160px; background: #333; }
+  </style>
+</head>
+<body class="p-4 flex flex-col justify-between min-h-screen">
+
+  <!-- Header -->
+  <div class="text-center">
+    <p class="text-xs text-gray-400 uppercase tracking-widest">Playing From</p>
+    <h2 class="font-bold text-sm">YouTube Stream</h2>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="my-3 flex gap-2">
+    <input type="text" id="searchInput" placeholder="Ganer nam search korun..." 
+           class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none">
+    <button onclick="searchMusic()" class="bg-white text-black px-4 py-2 rounded-lg text-sm font-semibold">Search</button>
+  </div>
+
+  <!-- Album Art & Title -->
+  <div class="flex flex-col items-center">
+    <img id="thumb" src="https://via.placeholder.com/300x180" class="rounded-xl w-full max-w-sm object-cover shadow-lg mb-4">
+    <h1 id="title" class="text-base font-bold text-center truncate w-64">Ganer Title Ekhane Ashbe</h1>
+    <p id="channel" class="text-xs text-gray-400 mt-1">Channel Name</p>
+  </div>
+
+  <!-- Audio Element -->
+  <audio id="audio" crossorigin="anonymous"></audio>
+
+  <!-- Controls -->
+  <div class="flex flex-col items-center gap-3">
+    <input type="range" id="seek" value="0" class="w-full cursor-pointer">
+    <div class="flex items-center gap-8 my-2">
+      <button class="text-2xl text-gray-400">⏮</button>
+      <button id="playBtn" onclick="togglePlay()" class="bg-white text-black rounded-full w-14 h-14 flex items-center justify-center text-xl font-bold">▶</button>
+      <button class="text-2xl text-gray-400">⏭</button>
+    </div>
+  </div>
+
+  <!-- Equalizer Section -->
+  <div class="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
+    <div class="flex justify-between items-center mb-3">
+      <span class="text-sm font-semibold">Enable Equalizer</span>
+      <input type="checkbox" id="eqToggle" class="w-4 h-4" onchange="toggleEQ(this.checked)">
+    </div>
+    <div class="flex justify-between items-center text-center">
+      <!-- 10 Bands -->
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="0"><span class="text-[10px] text-gray-400 mt-1">32</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="1"><span class="text-[10px] text-gray-400 mt-1">64</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="2"><span class="text-[10px] text-gray-400 mt-1">125</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="3"><span class="text-[10px] text-gray-400 mt-1">250</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="4"><span class="text-[10px] text-gray-400 mt-1">500</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="5"><span class="text-[10px] text-gray-400 mt-1">1k</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="6"><span class="text-[10px] text-gray-400 mt-1">2k</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="7"><span class="text-[10px] text-gray-400 mt-1">4k</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="8"><span class="text-[10px] text-gray-400 mt-1">8k</span></div>
+      <div class="flex flex-col items-center"><input type="range" class="eq-slider" min="-12" max="12" value="0" data-idx="9"><span class="text-[10px] text-gray-400 mt-1">16k</span></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    const audio = document.getElementById('audio');
+    let audioCtx, source, filters = [], eqEnabled = false;
+    const freqs = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+    function setupEqualizer() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      source = audioCtx.createMediaElementSource(audio);
+
+      filters = freqs.map(freq => {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'peaking';
+        filter.frequency.value = freq;
+        filter.gain.value = 0;
+        return filter;
+      });
+
+      source.connect(filters[0]);
+      for (let i = 0; i < filters.length - 1; i++) {
+        filters[i].connect(filters[i + 1]);
+      }
+      filters[filters.length - 1].connect(audioCtx.destination);
+    }
+
+    document.querySelectorAll('.eq-slider').forEach(slider => {
+      slider.addEventListener('input', (e) => {
+        if (!eqEnabled) return;
+        const idx = e.target.getAttribute('data-idx');
+        filters[idx].gain.value = e.target.value;
+      });
+    });
+
+    function toggleEQ(enabled) {
+      eqEnabled = enabled;
+      setupEqualizer();
+      if (!enabled) {
+        filters.forEach(f => f.gain.value = 0);
+      }
+    }
+
+    function togglePlay() {
+      setupEqualizer();
+      if (audio.paused) {
+        audio.play();
+        document.getElementById('playBtn').innerText = '⏸';
+      } else {
+        audio.pause();
+        document.getElementById('playBtn').innerText = '▶';
+      }
+    }
+
+    // Backend theke stream url load korar function
+    async function searchMusic() {
+      const q = document.getElementById('searchInput').value;
+      if (!q) return;
+      
+      // Apnar backend API URL ekhane boshabe
+      const res = await fetch(`https://YOUR-BACKEND-API/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      
+      document.getElementById('title').innerText = data.title;
+      document.getElementById('channel').innerText = data.channel;
+      document.getElementById('thumb').src = data.thumbnail;
+      audio.src = data.stream_url;
+      audio.play();
+      document.getElementById('playBtn').innerText = '⏸';
+    }
+  </script>
+</body>
+</html>
